@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AMS Schedule Engine — Prototype</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--navy:#101c35;--gold:#c9a85b;--ink:#172033;--muted:#697386;--line:#e4e8ef;--bg:#f4f6fa}*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px/1.5 Inter,Arial,sans-serif;color:var(--ink)}header{background:linear-gradient(120deg,#101c35,#1d3156);color:white;padding:24px max(20px,calc((100% - 1200px)/2));border-bottom:4px solid var(--gold)}header h1{margin:0;font-size:25px;letter-spacing:.4px}header p{margin:5px 0 0;color:#d9e0eb}.wrap{max-width:1200px;margin:22px auto;padding:0 18px}.notice{background:#fff8e7;border:1px solid #ead7a5;border-radius:10px;padding:13px 16px;margin-bottom:18px}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.card{background:white;border:1px solid var(--line);border-radius:12px;padding:18px;box-shadow:0 3px 12px #16213a08}.card h2{font-size:16px;margin:0 0 14px;color:var(--navy)}label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}input,select{width:100%;padding:10px 11px;border:1px solid #ccd3df;border-radius:8px;font:inherit;background:white}input:focus,select:focus{outline:2px solid #c9a85b66;border-color:var(--gold)}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{background:#f7f8fb;border-radius:9px;padding:11px;margin-top:9px}.metric small{display:block;color:var(--muted)}.metric strong{font-size:18px;color:var(--navy)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}button{border:0;border-radius:8px;padding:11px 16px;font-weight:700;cursor:pointer}.primary{background:var(--gold);color:#172033}.secondary{background:var(--navy);color:white}.light{background:#e9edf4;color:var(--navy)}button:disabled{opacity:.45;cursor:not-allowed}.table-wrap{overflow:auto;background:white;border:1px solid var(--line);border-radius:12px}table{border-collapse:collapse;width:100%;min-width:980px;font-size:12px}th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th{background:#edf1f7;color:var(--navy);position:sticky;top:0}th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}.muted{color:var(--muted);font-size:12px}.status{margin:10px 0;color:#166534}.error{color:#b42318}.footer{color:var(--muted);font-size:12px;margin:20px 0 40px}@media(max-width:850px){.grid{grid-template-columns:1fr}.row{grid-template-columns:1fr 1fr}}
+</style></head>
+<body>
+<header><h1>AMS SCHEDULE ENGINE</h1><p>Standalone calculation workbench · arsolution.co</p></header>
+<main class="wrap">
+<div class="notice"><b>Prototype / validation build.</b> This version generates a transparent reducing-balance schedule using equal principal repayment and actual-day interest (365/366). It is <b>not yet the verified Ikhwan AMS progression formula</b>. Do not issue schedules to clients until its month-by-month output is reconciled against the approved Excel master.</div>
+<section class="grid">
+<div class="card"><h2>1. Client & Loan Details</h2>
+<label>Client name</label><input id="client" value="MOHD IKHWAN ABDUL RAZAK">
+<label>Reference number</label><input id="ref" value="AMS0002">
+<label>Bank / financing package</label><input id="bank" value="Ambank Flexi Property-I Financing">
+<label>Loan start / first instalment date</label><input id="firstDate" type="date" value="2025-02-04">
+<label>Current outstanding balance (RM)</label><input id="ob" type="number" step="0.01" value="223589.34">
+<label>Outstanding balance as at</label><input id="obDate" type="date" value="2025-02-17">
+</div>
+<div class="card"><h2>2. Rate & Tenure</h2>
+<div class="row"><div><label>Current BLR / BR / SBR (%)</label><input id="blr" type="number" step="0.001" value="6.7"></div><div><label>Spread (%)</label><input id="spread" type="number" step="0.001" value="-2.4"></div></div>
+<label>Effective annual rate (%)</label><input id="rate" type="number" step="0.001" value="4.3">
+<div class="row"><div><label>Original tenure (months) — reference</label><input id="originalTenure" type="number" value="420"></div><div><label>Current remaining tenure (months)</label><input id="remainingMonths" type="number" value="268"></div></div>
+<label>Slash target (%)</label><input id="slash" type="number" min="1" max="100" step="1" value="50">
+<div class="metric"><small>Current remaining tenure</small><strong id="remaining">134 months</strong></div>
+<div class="metric"><small>AMS target tenure (remaining × slash %)</small><strong id="target">67 months</strong></div>
+</div>
+<div class="card"><h2>3. Calculation Settings</h2>
+<label>Principal repayment method</label><select id="method"><option value="equal">Equal principal per month (prototype)</option></select>
+<label>Interest day-count basis</label><select id="basis"><option value="actual">Actual days / actual year (365 or 366)</option><option value="365">Actual days / 365 fixed</option><option value="360">Actual days / 360</option></select>
+<label>Payment day of month</label><input id="payDay" type="number" min="1" max="28" value="4">
+<label>First calculation period starts on</label><input id="periodStart" type="date" value="2025-02-17">
+<p class="muted">Interest is calculated on opening balance for the actual number of days from period start to payment date. Principal is equal across the target tenure, with final-period adjustment.</p>
+</div></section>
+<div class="actions"><button class="primary" id="generate">Generate AMS Schedule</button><button class="secondary" id="xlsx" disabled>Export Excel (.xlsx)</button><button class="light" id="csv" disabled>Export CSV</button><button class="light" id="reset">Reset Example</button></div>
+<div id="status" class="status" aria-live="polite"></div>
+<section class="grid" style="margin-bottom:16px"><div class="card"><div class="muted">Projected total interest</div><div class="metric"><strong id="totalInterest">—</strong></div></div><div class="card"><div class="muted">Total projected payment</div><div class="metric"><strong id="totalPayment">—</strong></div></div><div class="card"><div class="muted">Final outstanding balance</div><div class="metric"><strong id="finalOB">—</strong></div></div></section>
+<div class="table-wrap"><table id="schedule"><thead><tr><th>Instalment</th><th>Payment date</th><th>Opening O/B (RM)</th><th>Days</th><th>Rate</th><th>Interest (RM)</th><th>Principal (RM)</th><th>Payment (RM)</th><th>Closing O/B (RM)</th></tr></thead><tbody><tr><td colspan="9" class="muted" style="text-align:center;padding:24px">Enter loan details and select Generate AMS Schedule.</td></tr></tbody></table></div>
+<p class="footer">Important: This prototype is independent of AMS Client Connect and does not connect to Supabase. It does not modify or upload client data. Excel export contains generated schedule values. Validate the calculation method against COSC V3.0 and the approved Ikhwan AM workbook before production use.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);let rows=[];
+const money=n=>Number(n).toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+function dateVal(id){const v=$(id).value;if(!v)throw Error('Please complete '+id);return new Date(v+'T00:00:00');}
+function addMonths(date,months,day){let d=new Date(date);d.setDate(1);d.setMonth(d.getMonth()+months);let last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day||date.getDate(),last));return d;}
+function fmtDate(d){return d.toISOString().slice(0,10)}
+function updateTenure(){let rem=Math.max(0,Number($('remainingMonths').value));let t=Math.ceil(rem*Number($('slash').value)/100);$('remaining').textContent=rem+' months';$('target').textContent=t+' months';}
+['remainingMonths','slash'].forEach(id=>$(id).addEventListener('input',updateTenure));
+function generate(){try{
+let ob=Number($('ob').value), rate=Number($('rate').value)/100, rem=Number($('remainingMonths').value), slash=Number($('slash').value)/100, n=Math.ceil(rem*slash), day=Number($('payDay').value), start=dateVal('periodStart');
+if(!(ob>0&&rate>=0&&rem>0&&slash>0&&slash<=1&&n>0&&day>=1&&day<=28))throw Error('Check outstanding balance, rate, tenure, instalments paid, slash %, and payment day.');
+let principalBase=ob/n, balance=ob, prev=start;rows=[];let totalI=0,totalP=0;
+for(let i=1;i<=n&&balance>0.005;i++){
+ let due=addMonths(start,i,day); if(due<=prev)due=addMonths(prev,1,day);
+ let days=Math.round((due-prev)/86400000);let basis=$('basis').value==='actual'?(new Date(due.getFullYear(),1,29).getMonth()===1?366:365):Number($('basis').value);
+ let interest=balance*rate*days/basis;let principal=Math.min(balance, i===n?balance:principalBase);let payment=interest+principal;let closing=Math.max(0,balance-principal);
+ rows.push({instalment:i,payment_date:fmtDate(due),opening_balance:round(balance),days,annual_rate:rate,interest:round(interest),principal:round(principal),payment:round(payment),closing_balance:round(closing)});
+ totalI+=interest;totalP+=principal;balance=closing;prev=due;
+}
+$('totalInterest').textContent='RM '+money(totalI);$('totalPayment').textContent='RM '+money(totalI+totalP);$('finalOB').textContent='RM '+money(balance);
+$('status').textContent=`Generated ${rows.length} instalments. Target tenure: ${n} months. Formula status: provisional equal-principal model.`;$('status').className='status';render();$('xlsx').disabled=false;$('csv').disabled=false;
+}catch(e){$('status').textContent=e.message;$('status').className='error';}}
+function round(n){return Math.round((n+Number.EPSILON)*100)/100}
+function render(){let body=$('schedule').querySelector('tbody');body.innerHTML=rows.map(r=>`<tr><td>${r.instalment}</td><td>${r.payment_date}</td><td>${money(r.opening_balance)}</td><td>${r.days}</td><td>${(r.annual_rate*100).toFixed(3)}%</td><td>${money(r.interest)}</td><td>${money(r.principal)}</td><td>${money(r.payment)}</td><td>${money(r.closing_balance)}</td></tr>`).join('');}
+function meta(){return [{Field:'Client Name',Value:$('client').value},{Field:'Reference No.',Value:$('ref').value},{Field:'Bank Package',Value:$('bank').value},{Field:'Current Outstanding Balance (RM)',Value:Number($('ob').value)},{Field:'Outstanding Balance Date',Value:$('obDate').value},{Field:'Effective Rate (%)',Value:Number($('rate').value)},{Field:'Original Tenure (months)',Value:Number($('originalTenure').value)},{Field:'Current Remaining Tenure (months)',Value:Number($('remainingMonths').value)},{Field:'Slash Target (%)',Value:Number($('slash').value)},{Field:'AMS Target Tenure (months)',Value:Math.ceil(Number($('remainingMonths').value)*Number($('slash').value)/100)},{Field:'Calculation Method',Value:'Equal principal; actual-day interest; provisional validation model'}];}
+function exportXlsx(){if(!rows.length)return;let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(meta()),'Loan Details');XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'AMS Schedule');XLSX.writeFile(wb,`${$('ref').value||'AMS'}_Schedule_Prototype.xlsx`);}
+function exportCsv(){if(!rows.length)return;let fields=Object.keys(rows[0]);let lines=[fields.join(','),...rows.map(r=>fields.map(k=>JSON.stringify(r[k])).join(','))];let blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8;'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${$('ref').value||'AMS'}_Schedule_Prototype.csv`;a.click();URL.revokeObjectURL(a.href);}
+$('generate').onclick=generate;$('xlsx').onclick=exportXlsx;$('csv').onclick=exportCsv;$('reset').onclick=()=>location.reload();updateTenure();
+</script></body></html>
